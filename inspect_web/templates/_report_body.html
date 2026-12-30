@@ -1,0 +1,61 @@
+{# 报告正文局部模板：网页报告页与独立 HTML 下载共用 #}
+<section class="card no-print">
+  <h2>目录</h2>
+  <ul class="toc-list">
+    {% for sec in report.sections %}
+    <li><a href="#{{ sec.id }}">{{ sec.num }}. {{ sec.title }}</a></li>
+    {% endfor %}
+  </ul>
+</section>
+
+{% for sec in report.sections %}
+<section class="card sec" id="{{ sec.id }}" style="--num-bg:var({{ sec.color }})">
+  <details class="fold" open>
+    <summary>
+      <h2><span class="num">{{ sec.num }}</span>{{ sec.title }}<span class="chev" aria-hidden="true"></span></h2>
+    </summary>
+    {% for block in sec.blocks %}
+    {% if block.type == 'kv' %}
+    <dl class="kv">
+      {% for key, value in block['items'] %}
+      <dt>{{ key }}</dt><dd>{{ value }}</dd>
+      {% endfor %}
+    </dl>
+    {% elif block.type == 'table' %}
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>{% for h in block['head'] %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for row in block['rows'] %}
+          <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% elif block.type == 'note' %}
+    <div class="note{% if block.level %} {{ block.level }}{% endif %}">{{ block.text }}</div>
+    {% elif block.type == 'pre' %}
+    <pre>{{ block.text }}</pre>
+    {% elif block.type == 'list' %}
+    <ul class="plain">{% for item in block['items'] %}<li>{{ item }}</li>{% endfor %}</ul>
+    {% elif block.type == 'conclusions' %}
+    <div class="tbl-wrap">
+      <table class="tbl-concl">
+        <thead><tr><th>级别</th><th>结论</th><th>说明</th><th>建议</th></tr></thead>
+        <tbody>
+        {% for item in block['items'] %}
+          <tr>
+            <td><span class="tag {{ 'danger' if item.level == 'high' else ('warn' if item.level == 'mid' else 'ghost') }}">{{ item.label }}</span></td>
+            <td>{{ item.title }}</td>
+            <td>{{ item.detail }}</td>
+            <td>{{ item.advice }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+    {% endfor %}
+  </details>
+</section>
+{% endfor %}

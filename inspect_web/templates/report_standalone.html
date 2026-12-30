@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} · 四叶主机巡检工具</title>
+<style>{{ css|safe }}</style>
+</head>
+<body>
+<main class="wrap" style="padding-top:36px">
+  <section class="card">
+    <span class="hero__eyebrow">INSPECTION REPORT · {{ report.meta.generated_at }}</span>
+    <h1 class="doc-title">{{ title }}</h1>
+    <p class="lead">{{ report.summary.text }}</p>
+    <div class="toolbar no-print">
+      <button class="btn btn--primary btn--sm" type="button" id="printBtn">打印 / 存为 PDF</button>
+    </div>
+    <div class="stat-grid">
+      {% for s in report.stats %}
+      <div class="stat">
+        <div class="k">{{ s.k }}</div>
+        <div class="v">{{ s.v }}</div>
+        <div class="k">{{ s.sub }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="lead" style="margin-top:14px">主机名 {{ report.meta.hostname }} · 地址 {{ report.meta.address }}:{{ report.meta.port }} · 系统 {{ report.meta.distro }} · 生成于 {{ report.meta.generated_at }}</p>
+  </section>
+
+  {% include "_report_body.html" %}
+</main>
+<footer class="footer">
+  <div class="footer__inner">
+    <span>四叶主机巡检工具 · 只读采集，不修改目标主机</span>
+    <span>Powered by FourLeafStudio SRover Lee</span>
+  </div>
+</footer>
+<script>
+(function () {
+  'use strict';
+  function expandAll() {
+    var folds = document.querySelectorAll('details.fold');
+    for (var i = 0; i < folds.length; i++) { folds[i].open = true; }
+  }
+  var printBtn = document.getElementById('printBtn');
+  if (printBtn) {
+    printBtn.addEventListener('click', function () {
+      expandAll();
+      window.print();
+    });
+  }
+  window.addEventListener('beforeprint', expandAll);
+})();
+</script>
+</body>
+</html>

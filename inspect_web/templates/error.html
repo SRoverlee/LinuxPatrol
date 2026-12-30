@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · 四叶主机巡检工具{% endblock %}
+{% block content %}
+<nav class="nav">
+  <div class="nav__inner">
+    <a class="nav__logo" href="{{ url_for('main.index') }}" style="text-decoration:none">
+      <span class="nav__logo-icon">巡</span>四叶主机巡检工具
+    </a>
+  </div>
+</nav>
+<main class="wrap" style="padding-top:48px">
+  <section class="card" style="max-width:640px;margin:0 auto;text-align:center">
+    <h2 style="justify-content:center">{{ code }} · {{ title }}</h2>
+    <p class="lead" style="margin:0 0 20px">{{ message }}</p>
+    <a class="btn btn--primary" href="{{ url_for('main.index') }}">返回首页</a>
+  </section>
+</main>
+{% endblock %}

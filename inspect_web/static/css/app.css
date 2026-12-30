@@ -1,0 +1,99 @@
+/* 四叶主机巡检工具 - 页面与报告专用样式（钴蓝 token 位于 cobalt.css） */
+
+/* ---------- 首页表单 ---------- */
+.page-head{max-width:880px;margin:0 auto;padding:56px 24px 8px;text-align:center}
+.page-head h1{margin:0;font-size:clamp(30px,4.2vw,44px);font-weight:800;letter-spacing:-.02em;
+  background:var(--grad-hero);-webkit-background-clip:text;background-clip:text;color:transparent}
+.page-head p{margin:12px auto 0;max-width:640px;color:var(--ink-3);font-size:15px;line-height:1.7}
+
+.form-card{max-width:720px;margin:28px auto 56px;padding:28px 32px 24px;background:var(--canvas-card);
+  border:1px solid var(--border-1);border-radius:var(--r-card);box-shadow:var(--shadow-card)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field--full{grid-column:1 / -1}
+.field label{font-size:13px;font-weight:600;color:var(--ink-2)}
+.field label .req{color:#DC2626;margin-left:2px}
+.field label .opt{font-weight:400;color:var(--ink-4);margin-left:6px;font-size:12px}
+.field input{height:40px;padding:0 12px;border:1px solid var(--border-2);border-radius:var(--r-btn);
+  font:400 14px/1.4 var(--font-sans);color:var(--ink);background:#fff;outline:none;transition:border-color .15s,box-shadow .15s}
+.field input:focus{border-color:var(--brand-600);box-shadow:0 0 0 3px var(--brand-100)}
+.field .hint{font-size:12px;color:var(--ink-4)}
+.field .err{font-size:12px;color:#BE123C;display:none}
+.field.has-err input{border-color:#DC2626}
+.field.has-err .err{display:block}
+
+.form-actions{margin-top:22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 20px;
+  border-radius:var(--r-btn);border:1px solid transparent;font:500 14px/1 var(--font-sans);cursor:pointer;
+  text-decoration:none;transition:background .15s,border-color .15s,color .15s}
+.btn--primary{background:var(--brand-600);color:#fff}
+.btn--primary:hover{background:var(--brand-700)}
+.btn--primary:disabled{opacity:.55;cursor:not-allowed}
+.btn--ghost{background:#fff;border-color:var(--border-2);color:var(--ink-2)}
+.btn--ghost:hover{background:var(--brand-50);border-color:var(--brand-200);color:var(--brand-700)}
+.btn--sm{height:32px;padding:0 14px;font-size:13px}
+#status{margin-top:14px;font-size:13px;color:var(--ink-3);min-height:20px}
+#status.err{color:#BE123C}
+#status.ok{color:#15803D}
+.spinner{width:14px;height:14px;border:2px solid var(--brand-200);border-top-color:var(--brand-600);
+  border-radius:50%;display:inline-block;animation:spin .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- 报告页 ---------- */
+.report-hero{max-width:880px;margin:0 auto;padding:48px 24px 12px;text-align:center}
+.report-hero h1{margin:14px 0 0;font-size:clamp(30px,4.6vw,50px);font-weight:800;letter-spacing:-.02em;
+  line-height:1.14;background:var(--grad-hero);-webkit-background-clip:text;background-clip:text;color:transparent}
+.report-hero .hero__sub{margin:14px auto 0;max-width:720px;color:var(--ink-3);font-size:15px;line-height:1.7}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0 0}
+.toolbar .ttl{margin-left:auto;font-size:12.5px;color:var(--ink-4)}
+
+/* 章节折叠 */
+details.fold>summary{cursor:pointer;list-style:none;outline:none}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary h2{margin:0}
+details.fold>summary .chev{margin-left:auto;font-size:12px;font-weight:500;color:var(--ink-4);
+  transition:transform .15s;display:inline-flex;align-items:center;gap:4px}
+details.fold[open]>summary .chev{transform:rotate(90deg)}
+details.fold>summary .chev::before{content:"▸"}
+details.fold[open]>summary h2{margin-bottom:18px}
+details.fold>summary h2{margin-bottom:0}
+
+/* 独立 HTML 文档标题 */
+.doc-title{margin:14px 0 12px;font-size:clamp(26px,3.4vw,34px);font-weight:800;letter-spacing:.5px;
+  line-height:1.25;background:var(--grad-hero);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* 块间距 */
+.blk{margin-top:14px}
+.blk:first-of-type{margin-top:0}
+.blk-title{font-size:12.5px;font-weight:600;color:var(--ink-3);margin:18px 0 8px;letter-spacing:.02em}
+
+/* 结论表 */
+.tbl-concl td:first-child{width:64px;white-space:nowrap}
+
+/* 打印 / PDF：浏览器打印另存为 PDF（见 docs/方案设计-PDF生成方案.md） */
+@page{size:A4;margin:14mm 12mm}
+@media print{
+  .nav,.to-top,.toolbar,.no-print,.footer{display:none !important}
+  body{background:#fff;color:#111}
+  .wrap{max-width:none;padding:0}
+  .card{box-shadow:none;border-color:#d5d9e0;border-radius:8px;padding:16px 18px}
+  /* 长章节（等保多表）允许跨页，小元素保持整块不拆页 */
+  .card.sec{break-inside:auto}
+  .stat,.note,.blk,.tbl-wrap tr,.tbl-concl tr{break-inside:avoid}
+  h1,h2,h3{break-after:avoid-page}
+  thead{display:table-header-group}
+  .tbl-wrap{overflow:visible !important}
+  table{font-size:11px}
+  th,td{padding:5px 8px}
+  /* 无背景色打印时保持可读：渐变文字/深色代码块/白字编号回退为深色 */
+  .report-hero h1,.doc-title,.page-head h1{background:none !important;color:#0B1B3A;-webkit-text-fill-color:currentColor}
+  .card h2 .num{background:none !important;color:#1E293B}
+  pre{background:#F3F6FB;color:#1E293B;border:1px solid var(--border-2)}
+  details.fold>summary .chev{display:none}
+  details.fold>summary h2{margin-bottom:12px}
+  a{color:inherit;text-decoration:none}
+}
+@media (max-width:720px){
+  .form-grid{grid-template-columns:1fr}
+  .form-card{padding:20px 16px}
+}

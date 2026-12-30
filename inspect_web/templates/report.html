@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · 四叶主机巡检工具{% endblock %}
+{% block content %}
+<nav class="nav no-print">
+  <div class="nav__inner">
+    <a class="nav__logo" href="{{ url_for('main.index') }}" style="text-decoration:none">
+      <span class="nav__logo-icon">巡</span>四叶主机巡检工具
+    </a>
+    <div class="nav__menu">
+      <a href="#s1">主机</a>
+      <a href="#s3">硬件</a>
+      <a href="#s7">网络</a>
+      <a href="#s9">Nginx</a>
+      <a href="#s10">数据库</a>
+      <a href="#s11">服务</a>
+      <a href="#s14">安全</a>
+      <a href="#s15">等保</a>
+      <a href="#s16">结论</a>
+    </div>
+    <span class="nav__meta">{{ report.meta.hostname }} · {{ report.meta.address }}</span>
+  </div>
+</nav>
+
+<header class="report-hero">
+  <span class="hero__eyebrow">INSPECTION REPORT · {{ report.meta.generated_at }}</span>
+  <h1>{{ title }}</h1>
+  <p class="hero__sub">{{ report.summary.text }}</p>
+  <div class="hero__chips">
+    {% for chip in report.hero_chips %}<span class="chip">{{ chip }}</span>{% endfor %}
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card">
+    <div class="stat-grid">
+      {% for s in report.stats %}
+      <div class="stat">
+        <div class="k">{{ s.k }}</div>
+        <div class="v">{{ s.v }}</div>
+        <div class="k">{{ s.sub }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="toolbar">
+      <a class="btn btn--primary btn--sm" href="{{ url_for('main.download', rid=rid, fmt='html') }}">下载 HTML</a>
+      <button class="btn btn--ghost btn--sm" type="button" id="printBtn">打印 / 存为 PDF</button>
+      <a class="btn btn--ghost btn--sm" href="{{ url_for('main.download', rid=rid, fmt='md') }}">下载 Markdown</a>
+      <a class="btn btn--ghost btn--sm" href="{{ url_for('main.download', rid=rid, fmt='json') }}">下载 JSON</a>
+      <span class="ttl">结果保留约 {{ ttl_minutes }} 分钟，到期自动清除</span>
+    </div>
+  </section>
+
+  {% include "_report_body.html" %}
+</main>
+
+<footer class="footer">
+  <div class="footer__inner">
+    <span>四叶主机巡检工具 · 只读采集，不修改目标主机</span>
+    <span>Powered by FourLeafStudio SRover Lee</span>
+  </div>
+</footer>
+<button class="to-top" id="toTop" aria-label="返回顶部">↑</button>
+<script>
+(function () {
+  'use strict';
+  function expandAll() {
+    var folds = document.querySelectorAll('details.fold');
+    for (var i = 0; i < folds.length; i++) { folds[i].open = true; }
+  }
+  var printBtn = document.getElementById('printBtn');
+  if (printBtn) {
+    printBtn.addEventListener('click', function () {
+      expandAll();
+      window.print();
+    });
+  }
+  window.addEventListener('beforeprint', expandAll);
+
+  var btn = document.getElementById('toTop');
+  if (btn) {
+    window.addEventListener('scroll', function () {
+      btn.classList.toggle('show', window.scrollY > 400);
+    }, { passive: true });
+    btn.addEventListener('click', function () {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+})();
+</script>
+{% endblock %}

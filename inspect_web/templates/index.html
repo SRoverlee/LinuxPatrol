@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}四叶主机巡检工具{% endblock %}
+{% block content %}
+<nav class="nav">
+  <div class="nav__inner">
+    <span class="nav__logo"><span class="nav__logo-icon">巡</span>四叶主机巡检工具</span>
+    <div class="nav__menu">
+      <a href="#form">发起巡检</a>
+      <a href="#faq">说明</a>
+    </div>
+    <span class="nav__meta">只读巡检 · 结果保留 {{ ttl_minutes }} 分钟</span>
+  </div>
+</nav>
+
+<header class="page-head">
+  <h1>四叶主机巡检工具</h1>
+  <p>输入一台 Linux / BSD 主机的地址与登录凭据，自动生成 16 章巡检报告（含等保三级 2.0 合规审核），支持 HTML / Markdown / JSON 下载，并可一键打印或另存为 PDF。</p>
+</header>
+
+<main class="wrap">
+  <section class="form-card" id="form">
+    <form id="inspectForm" novalidate autocomplete="off">
+      <div class="form-grid">
+        <div class="field field--full" data-field="address">
+          <label for="address">IP 地址 / 主机名<span class="req">*</span></label>
+          <input id="address" name="address" type="text" placeholder="例如 192.0.2.10 或 host.example.com" required autocomplete="off">
+          <span class="hint">支持 IPv4 地址或合法主机名</span>
+          <span class="err">请填写合法的 IPv4 地址或主机名</span>
+        </div>
+        <div class="field" data-field="port">
+          <label for="port">SSH 端口<span class="opt">选填</span></label>
+          <input id="port" name="port" type="number" min="1" max="65535" value="22" placeholder="22">
+          <span class="err">端口需为 1–65535 的整数</span>
+        </div>
+        <div class="field" data-field="username">
+          <label for="username">用户名<span class="req">*</span></label>
+          <input id="username" name="username" type="text" placeholder="例如 root 或 operator" required autocomplete="off">
+          <span class="err">请填写 SSH 用户名</span>
+        </div>
+        <div class="field" data-field="password">
+          <label for="password">密码<span class="req">*</span></label>
+          <input id="password" name="password" type="password" placeholder="SSH 登录密码" required autocomplete="new-password">
+          <span class="hint">仅用于本次 SSH 连接，不写入日志、不落盘</span>
+          <span class="err">请填写 SSH 密码</span>
+        </div>
+        <div class="field" data-field="project">
+          <label for="project">项目名<span class="opt">选填</span></label>
+          <input id="project" name="project" type="text" placeholder="留空则以主机名命名" maxlength="60" autocomplete="off">
+          <span class="hint">用于报告标题与文件名</span>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn--primary" id="go" type="submit">开始巡检</button>
+        <button class="btn btn--ghost" id="reset" type="reset">重置</button>
+      </div>
+      <div id="status" role="status" aria-live="polite"></div>
+    </form>
+  </section>
+
+  <section class="card" id="faq">
+    <h2>说明</h2>
+    <ul class="plain">
+      <li>巡检通过 SSH 执行只读命令采集信息，不会修改目标主机的任何配置。</li>
+      <li>支持 RHEL 系、Debian 系、Arch 系、SUSE 系、BSD 系等类 Linux 操作系统；缺失工具会自动回退，采不到的项标注「未检测」。</li>
+      <li>报告默认保留 {{ ttl_minutes }} 分钟，到期后自动从内存中删除，不保留任何巡检信息。</li>
+      <li>若登录账号具备 sudo 权限，将用同一密码尝试提权读取受限信息，失败时自动回退普通权限继续巡检。</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="footer__inner">
+    <span>四叶主机巡检工具 · 只读采集，不修改目标主机</span>
+    <span>Powered by FourLeafStudio SRover Lee</span>
+  </div>
+</footer>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% endblock %}
