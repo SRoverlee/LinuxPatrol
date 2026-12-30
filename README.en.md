@@ -8,6 +8,8 @@
 
 Inspect a Linux / BSD host over SSH using read-only commands, and automatically generate a 16-chapter structured inspection report (including a GB/T 22239-2019 level-3 compliance check). Reports can be viewed in the browser, downloaded as HTML / Markdown / JSON, or printed / saved as PDF with one click.
 
+![Demo UI](演示界面.jpeg)
+
 ## Table of Contents
 
 - [Features](#features)
