@@ -40,8 +40,11 @@
 ## 快速开始
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/SRoverlee/LinuxPatrol.git
 cd Linux主机巡检工具
+
+# 国内镜像（访问 GitHub 较慢时可用）
+# git clone https://gitee.com/srover/LinuxPatrol.git
 
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt

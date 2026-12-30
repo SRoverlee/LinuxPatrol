@@ -40,8 +40,11 @@ Inspect a Linux / BSD host over SSH using read-only commands, and automatically 
 ## Quick Start
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/SRoverlee/LinuxPatrol.git
 cd Linux主机巡检工具
+
+# Mirror in China (use when GitHub is slow to reach)
+# git clone https://gitee.com/srover/LinuxPatrol.git
 
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt

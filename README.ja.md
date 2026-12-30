@@ -40,8 +40,11 @@ SSH の読み取り専用コマンドで Linux / BSD ホストを点検し、16 
 ## クイックスタート
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/SRoverlee/LinuxPatrol.git
 cd Linux主机巡检工具
+
+# 中国国内ミラー（GitHub への接続が遅い場合に利用）
+# git clone https://gitee.com/srover/LinuxPatrol.git
 
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
