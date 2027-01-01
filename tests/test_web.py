@@ -75,6 +75,8 @@ def test_pages(client) -> None:
 
     hz = client.get("/healthz")
     check("healthz", hz.status_code == 200 and hz.get_json().get("ok") is True)
+    ahz = client.get("/api/healthz")
+    check("api healthz", ahz.status_code == 200 and ahz.get_json().get("service") == "hostinspect-web")
 
     r404 = client.get("/no-such-page")
     check("未知页面 404", r404.status_code == 404)
@@ -114,7 +116,13 @@ def test_inspect_flow(client) -> None:
     data = resp.get_json()
     check("inspect 200", resp.status_code == 200 and data.get("ok") is True)
     check("返回 url", data.get("url", "").startswith("/reports/"))
+    check("返回 report_url", data.get("report_url") == data.get("url"))
+    check("返回 summary", isinstance(data.get("summary"), str) and len(data.get("summary", "")) > 0)
     rid = data.get("id", "")
+
+    api_rpt = client.get(f"/api/reports/{rid}")
+    check("API 报告 JSON 200", api_rpt.status_code == 200 and len(api_rpt.get_json().get("sections", [])) == 16)
+    check("API 报告无缓存", api_rpt.headers.get("Cache-Control") == "no-store")
 
     page = client.get(f"/reports/{rid}")
     body = page.get_data(as_text=True)

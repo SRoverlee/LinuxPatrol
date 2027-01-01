@@ -141,10 +141,13 @@ def inspect():
 
     rid = _store().save(report)
     current_app.logger.info("巡检完成 id=%s", rid)
+    report_url = url_for("main.report_page", rid=rid)
     return jsonify(
         ok=True,
         id=rid,
-        url=url_for("main.report_page", rid=rid),
+        url=report_url,
+        report_url=report_url,
+        summary=report["summary"].get("text", ""),
         elapsed=round(time.perf_counter() - started, 2),
         hostname=report["meta"]["hostname"],
         basename=report["meta"]["basename"],
@@ -187,6 +190,14 @@ def download(rid: str, fmt: str):
     return _attachment(name, content, _MIME[fmt], fmt)
 
 
+@bp.get("/api/reports/<rid>")
+def api_report(rid: str):
+    """以 JSON 返回报告内容（供 API 调用方直接获取结构化数据）。"""
+    record = _load_record(rid)
+    return jsonify(record["report"])
+
+
+@bp.get("/api/healthz")
 @bp.get("/healthz")
 def healthz():
     """健康检查。"""

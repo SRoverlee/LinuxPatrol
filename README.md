@@ -53,7 +53,7 @@ python3 -m venv .venv
 开发运行：
 
 ```bash
-.venv/bin/python app.py            # 默认监听 http://127.0.0.1:8090
+.venv/bin/python app.py            # 默认监听 http://127.0.0.1:8090（等价于 python -m inspect_web serve）
 ```
 
 生产运行（waitress）：
@@ -62,7 +62,39 @@ python3 -m venv .venv
 .venv/bin/waitress-serve --host=127.0.0.1 --port=8090 --threads=4 app:app
 ```
 
+开发调试：`HOSTINSPECT_DEBUG=1 .venv/bin/python app.py`（改用 Flask 开发服务器）。
+
 浏览器打开 <http://127.0.0.1:8090/> 填写表单即可巡检；`GET /healthz` 返回 `{"ok": true, "service": "hostinspect-web"}`。
+
+### 命令行（CLI）
+
+不经过网页，直接在命令行巡检并输出报告（与 Web / REST API 共用同一套采集与报告逻辑）：
+
+```bash
+# 输出 Markdown 到标准输出
+.venv/bin/python -m inspect_web inspect \
+  --address 192.0.2.10 --user operator --password-stdin --project 演示项目 --format md
+
+# 从标准输入读密码（避免密码留在命令行历史中）
+printf '%s\n' "$SSH_PASSWORD" | .venv/bin/python -m inspect_web inspect \
+  --address 192.0.2.10 --user operator --password-stdin \
+  --project 演示项目 --format html -o report.html
+
+# 启动 Web 服务（等价于 python app.py / waitress-serve）
+.venv/bin/python -m inspect_web serve --host 127.0.0.1 --port 8090
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `--address` | 目标主机 IP / 主机名（必填） |
+| `--port` | SSH 端口（默认 22） |
+| `--user` | SSH 用户名（必填） |
+| `--password` / `--password-stdin` | SSH 密码；也可用环境变量 `HOSTINSPECT_PASSWORD` |
+| `--project` | 项目名（用于报告标题与文件名） |
+| `--format` | 输出格式：`md`（默认）/ `html` / `json` |
+| `-o, --output` | 输出文件路径（缺省输出到标准输出） |
+
+退出码：`0` 成功；`1` 巡检失败（输入校验、SSH 认证 / 连接失败等）；`2` 用法或配置错误。
 
 ## 环境变量
 
@@ -82,16 +114,18 @@ python3 -m venv .venv
 | `HOSTINSPECT_RATE_LIMIT_PER_MINUTE` | `10` | `/api/inspect` 每客户端 IP 每分钟限流次数（0 关闭） |
 | `HOSTINSPECT_QUEUE_TIMEOUT` | `10.0` | 并发已满时排队等待秒数（超时返回 429） |
 | `HOSTINSPECT_MAX_RESULTS` | `200` | 内存中最多保留的报告条数（超出淘汰最旧） |
+| `HOSTINSPECT_PASSWORD` | 空 | CLI `inspect` 的 SSH 密码（`--password` / `--password-stdin` 优先） |
 
 ## 接口一览
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | `GET` | `/` | 首页巡检表单 |
-| `POST` | `/api/inspect` | 提交巡检（JSON：`address`、`port`、`username`、`password`、`project`），返回 `id`、`url`、`elapsed` |
+| `POST` | `/api/inspect` | 提交巡检（JSON：`address`、`port`、`username`、`password`、`project`），返回 `id`、`url`、`report_url`、`summary`、`elapsed` |
 | `GET` | `/reports/<rid>` | 报告页（钴蓝风格，16 章） |
 | `GET` | `/reports/<rid>/download/<fmt>` | 下载报告：`html` / `md` / `json` |
-| `GET` | `/healthz` | 健康检查 |
+| `GET` | `/api/reports/<rid>` | 以 JSON 返回报告内容（与 `json` 下载同内容） |
+| `GET` | `/healthz` / `/api/healthz` | 健康检查 |
 
 常见错误码：`400` 输入校验失败；`401` SSH 认证失败；`404` 报告不存在或已过期 / 不支持的格式；`413` 请求体过大（上限 64 KB）；`429` 触发限流或并发排队超时；`502` 连接目标主机失败；`500` 未预期错误。
 
@@ -132,6 +166,8 @@ Linux主机巡检工具/
 │   ├── __init__.py              # create_app、安全响应头、后台清理线程
 │   ├── config.py                # Settings、环境变量加载
 │   ├── routes.py                # 页面与 API 路由
+│   ├── cli.py                   # 命令行入口（inspect / serve）
+│   ├── __main__.py              # python -m inspect_web 入口
 │   ├── core/
 │   │   ├── errors.py            # 自定义异常
 │   │   ├── os_detect.py         # 发行版族识别
@@ -148,7 +184,8 @@ Linux主机巡检工具/
 │   └── static/css/ js/          # cobalt.css（钴蓝 token）+ app.css + app.js
 └── tests/
     ├── test_core.py             # 核心逻辑测试（83 项）
-    └── test_web.py              # Web 接口测试（38 项）
+    ├── test_web.py              # Web 接口测试（43 项）
+    └── test_cli.py              # 命令行测试（9 项）
 ```
 
 ## 测试
@@ -156,10 +193,12 @@ Linux主机巡检工具/
 ```bash
 .venv/bin/python -W ignore tests/test_core.py
 .venv/bin/python -W ignore tests/test_web.py
+.venv/bin/python -W ignore tests/test_cli.py
 ```
 
 - `test_core.py`：输入校验、报告命名、OS 族识别、报告模型（16 章）、渲染、内存存储、等保三级 2.0 判定与阈值口径、SSH 辅助逻辑。
-- `test_web.py`：首页 / 健康检查、输入校验错误码、完整巡检链路（打桩采集）、HTML/MD/JSON 下载与打印按钮、PDF 下线 404、结果过期 404、安全响应头、限流 / 413 / 401 / 429、前缀净化。
+- `test_web.py`：首页 / 健康检查、输入校验错误码、完整巡检链路（打桩采集）、HTML/MD/JSON 下载与打印按钮、PDF 下线 404、结果过期 404、安全响应头、限流 / 413 / 401 / 429、前缀净化、`/api/reports/<rid>` 与 `/api/healthz`。
+- `test_cli.py`：`inspect` 三种输出格式与 `-o` 写文件、`--password-stdin` / 环境变量取密码、失败退出码 1、用法错误退出码 2。
 
 代码检查（可选）：
 
@@ -238,6 +277,7 @@ WantedBy=multi-user.target
 | [方案设计：等保三级 2.0 审核内容](docs/方案设计-等保三级2.0审核内容.md) | 40 项检查项清单、证据采集与判定口径 |
 | [方案设计：PDF 生成方案](docs/方案设计-PDF生成方案.md) | 浏览器打印方案选型与对比 |
 | [功能实现文档](docs/功能实现文档-等保三级审核与浏览器打印.md) | 模块结构、实现细节、测试与部署说明 |
+| [功能实现文档：CLI 与 API](docs/功能实现文档-CLI与API.md) | 命令行入口、REST API 查询接口的实现、测试与兼容性说明 |
 | [校验报告](docs/校验报告-等保审核与浏览器打印.md) | 第一性原理自检、对抗式审查与量化评分 |
 | [对抗式审查报告](docs/审查报告-20261230.md) | 代码与文档审查发现及修复记录 |
 

@@ -15,4 +15,6 @@ settings = load_settings()
 app = create_app(settings)
 
 if __name__ == "__main__":
-    app.run(host=settings.host, port=settings.port, debug=settings.debug)
+    from inspect_web.cli import main
+
+    raise SystemExit(main(["serve"]))

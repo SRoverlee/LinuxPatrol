@@ -53,7 +53,7 @@ python3 -m venv .venv
 Development:
 
 ```bash
-.venv/bin/python app.py            # listens on http://127.0.0.1:8090 by default
+.venv/bin/python app.py            # listens on http://127.0.0.1:8090 by default (same as python -m inspect_web serve)
 ```
 
 Production (waitress):
@@ -62,7 +62,39 @@ Production (waitress):
 .venv/bin/waitress-serve --host=127.0.0.1 --port=8090 --threads=4 app:app
 ```
 
+Debug mode: `HOSTINSPECT_DEBUG=1 .venv/bin/python app.py` (uses the Flask development server).
+
 Open <http://127.0.0.1:8090/> and submit the form to start an inspection. `GET /healthz` returns `{"ok": true, "service": "hostinspect-web"}`.
+
+### Command Line (CLI)
+
+Inspect a host directly from the terminal (same collection and report pipeline as the Web UI / REST API):
+
+```bash
+# Markdown to stdout
+.venv/bin/python -m inspect_web inspect \
+  --address 192.0.2.10 --user operator --password-stdin --project demo --format md
+
+# Read the password from stdin (keeps it out of shell history)
+printf '%s\n' "$SSH_PASSWORD" | .venv/bin/python -m inspect_web inspect \
+  --address 192.0.2.10 --user operator --password-stdin \
+  --project demo --format html -o report.html
+
+# Start the Web service (same as python app.py / waitress-serve)
+.venv/bin/python -m inspect_web serve --host 127.0.0.1 --port 8090
+```
+
+| Option | Description |
+| --- | --- |
+| `--address` | Target host IP / hostname (required) |
+| `--port` | SSH port (default 22) |
+| `--user` | SSH username (required) |
+| `--password` / `--password-stdin` | SSH password; the `HOSTINSPECT_PASSWORD` env var also works |
+| `--project` | Project name (used in report title and filename) |
+| `--format` | Output format: `md` (default) / `html` / `json` |
+| `-o, --output` | Output file path (defaults to stdout) |
+
+Exit codes: `0` success; `1` inspection failed (validation, SSH auth/connect, …); `2` usage or configuration error.
 
 ## Environment Variables
 
@@ -82,16 +114,18 @@ All settings can be overridden with `HOSTINSPECT_` prefixed environment variable
 | `HOSTINSPECT_RATE_LIMIT_PER_MINUTE` | `10` | Per-IP rate limit for `/api/inspect` (requests per minute; 0 disables) |
 | `HOSTINSPECT_QUEUE_TIMEOUT` | `10.0` | Max wait in queue when concurrency is full (returns 429) |
 | `HOSTINSPECT_MAX_RESULTS` | `200` | Max reports kept in memory (oldest evicted first) |
+| `HOSTINSPECT_PASSWORD` | (empty) | SSH password for CLI `inspect` (overridden by `--password` / `--password-stdin`) |
 
 ## API Endpoints
 
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/` | Home page with the inspection form |
-| `POST` | `/api/inspect` | Start an inspection (JSON: `address`, `port`, `username`, `password`, `project`); returns `id`, `url`, `elapsed` |
+| `POST` | `/api/inspect` | Start an inspection (JSON: `address`, `port`, `username`, `password`, `project`); returns `id`, `url`, `report_url`, `summary`, `elapsed` |
 | `GET` | `/reports/<rid>` | Report page (16 chapters) |
 | `GET` | `/reports/<rid>/download/<fmt>` | Download report: `html` / `md` / `json` |
-| `GET` | `/healthz` | Health check |
+| `GET` | `/api/reports/<rid>` | Report content as JSON (same as the `json` download) |
+| `GET` | `/healthz` / `/api/healthz` | Health check |
 
 Error codes: `400` validation failure; `401` SSH authentication failed; `404` report not found/expired or unsupported format; `413` request body too large (limit 64 KB); `429` rate limited or queue timeout; `502` could not connect to target host; `500` unexpected error.
 
@@ -132,6 +166,8 @@ Linux主机巡检工具/
 │   ├── __init__.py              # create_app, security headers, background cleanup thread
 │   ├── config.py                # Settings and env loading
 │   ├── routes.py                # Page and API routes
+│   ├── cli.py                   # Command-line entry (inspect / serve)
+│   ├── __main__.py              # python -m inspect_web entry
 │   ├── core/
 │   │   ├── errors.py            # Custom exceptions
 │   │   ├── os_detect.py         # Distro family detection
@@ -148,7 +184,8 @@ Linux主机巡检工具/
 │   └── static/css/ js/          # cobalt.css (theme tokens) + app.css + app.js
 └── tests/
     ├── test_core.py             # Core logic tests (83 checks)
-    └── test_web.py              # Web API tests (38 checks)
+    ├── test_web.py              # Web API tests (43 checks)
+    └── test_cli.py              # CLI tests (9 checks)
 ```
 
 ## Testing
@@ -156,10 +193,12 @@ Linux主机巡检工具/
 ```bash
 .venv/bin/python -W ignore tests/test_core.py
 .venv/bin/python -W ignore tests/test_web.py
+.venv/bin/python -W ignore tests/test_cli.py
 ```
 
 - `test_core.py`: input validation, report naming, OS family detection, report model (16 chapters), renderers, in-memory store, compliance rules and thresholds, SSH helper logic.
-- `test_web.py`: home/health check, validation error codes, full inspection flow (stubbed collector), HTML/MD/JSON download & print button, PDF 404, expiry 404, security headers, rate limit / 413 / 401 / 429, forwarded-prefix sanitisation.
+- `test_web.py`: home/health check, validation error codes, full inspection flow (stubbed collector), HTML/MD/JSON download & print button, PDF 404, expiry 404, security headers, rate limit / 413 / 401 / 429, forwarded-prefix sanitisation, `/api/reports/<rid>` and `/api/healthz`.
+- `test_cli.py`: `inspect` output formats and `-o` file write, password via `--password-stdin` / env var, exit code 1 on failure, exit code 2 on usage error.
 
 Lint (optional):
 
@@ -238,6 +277,7 @@ WantedBy=multi-user.target
 | [Design: Level-3 compliance check](docs/方案设计-等保三级2.0审核内容.md) | 40 checks, evidence collection and verdict rules |
 | [Design: PDF generation](docs/方案设计-PDF生成方案.md) | Browser-print approach and alternatives compared |
 | [Implementation](docs/功能实现文档-等保三级审核与浏览器打印.md) | Module layout, implementation details, tests and deployment |
+| [Implementation: CLI & API](docs/功能实现文档-CLI与API.md) | CLI entry, REST API query endpoints, tests and compatibility notes |
 | [Verification report](docs/校验报告-等保审核与浏览器打印.md) | Self-review, adversarial review and quantitative scoring |
 | [Adversarial review](docs/审查报告-20261230.md) | Code & documentation findings and fix records |
 

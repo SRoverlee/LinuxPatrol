@@ -53,7 +53,7 @@ python3 -m venv .venv
 開発用：
 
 ```bash
-.venv/bin/python app.py            # 既定で http://127.0.0.1:8090 をリッスン
+.venv/bin/python app.py            # 既定で http://127.0.0.1:8090 をリッスン（python -m inspect_web serve と同等）
 ```
 
 本番用（waitress）：
@@ -62,7 +62,39 @@ python3 -m venv .venv
 .venv/bin/waitress-serve --host=127.0.0.1 --port=8090 --threads=4 app:app
 ```
 
+デバッグ：`HOSTINSPECT_DEBUG=1 .venv/bin/python app.py`（Flask 開発サーバーを使用）。
+
 ブラウザで <http://127.0.0.1:8090/> を開き、フォームを送信すると点検が開始されます。`GET /healthz` は `{"ok": true, "service": "hostinspect-web"}` を返します。
+
+### コマンドライン（CLI）
+
+Web / REST API と同じ収集・レポートロジックをコマンドラインから直接実行できます：
+
+```bash
+# Markdown を標準出力へ
+.venv/bin/python -m inspect_web inspect \
+  --address 192.0.2.10 --user operator --password-stdin --project demo --format md
+
+# 標準入力からパスワードを読む（シェル履歴に残さない）
+printf '%s\n' "$SSH_PASSWORD" | .venv/bin/python -m inspect_web inspect \
+  --address 192.0.2.10 --user operator --password-stdin \
+  --project demo --format html -o report.html
+
+# Web サービスを起動（python app.py / waitress-serve と同等）
+.venv/bin/python -m inspect_web serve --host 127.0.0.1 --port 8090
+```
+
+| オプション | 説明 |
+| --- | --- |
+| `--address` | 対象ホストの IP / ホスト名（必須） |
+| `--port` | SSH ポート（既定 22） |
+| `--user` | SSH ユーザー名（必須） |
+| `--password` / `--password-stdin` | SSH パスワード。環境変数 `HOSTINSPECT_PASSWORD` も可 |
+| `--project` | プロジェクト名（レポートのタイトルとファイル名に使用） |
+| `--format` | 出力形式：`md`（既定）/ `html` / `json` |
+| `-o, --output` | 出力ファイルパス（省略時は標準出力） |
+
+終了コード：`0` 成功；`1` 点検失敗（入力検証、SSH 認証 / 接続失敗など）；`2` 使い方または設定の誤り。
 
 ## 環境変数
 
@@ -82,16 +114,18 @@ python3 -m venv .venv
 | `HOSTINSPECT_RATE_LIMIT_PER_MINUTE` | `10` | `/api/inspect` のクライアント IP ごとのレート制限（回/分、0 で無効） |
 | `HOSTINSPECT_QUEUE_TIMEOUT` | `10.0` | 同時実行が満杯の際の待機時間（超過で 429） |
 | `HOSTINSPECT_MAX_RESULTS` | `200` | メモリに保持するレポート数の上限（超過時は最古を削除） |
+| `HOSTINSPECT_PASSWORD` | 空 | CLI `inspect` の SSH パスワード（`--password` / `--password-stdin` が優先） |
 
 ## API エンドポイント
 
 | メソッド | パス | 説明 |
 | --- | --- | --- |
 | `GET` | `/` | 点検フォームのトップページ |
-| `POST` | `/api/inspect` | 点検開始（JSON：`address`、`port`、`username`、`password`、`project`）。`id`、`url`、`elapsed` を返す |
+| `POST` | `/api/inspect` | 点検開始（JSON：`address`、`port`、`username`、`password`、`project`）。`id`、`url`、`report_url`、`summary`、`elapsed` を返す |
 | `GET` | `/reports/<rid>` | レポート画面（16 章） |
 | `GET` | `/reports/<rid>/download/<fmt>` | レポートダウンロード：`html` / `md` / `json` |
-| `GET` | `/healthz` | ヘルスチェック |
+| `GET` | `/api/reports/<rid>` | レポート内容を JSON で返す（`json` ダウンロードと同じ内容） |
+| `GET` | `/healthz` / `/api/healthz` | ヘルスチェック |
 
 主なエラーコード：`400` 入力検証エラー；`401` SSH 認証失敗；`404` レポートが存在しない / 期限切れ / 未対応フォーマット；`413` リクエストボディが大きすぎる（上限 64 KB）；`429` レート制限またはキュー待ちタイムアウト；`502` 対象ホストへ接続できない；`500` 想定外のエラー。
 
@@ -132,6 +166,8 @@ Linux主机巡检工具/
 │   ├── __init__.py              # create_app、セキュリティヘッダー、バックグラウンド削除スレッド
 │   ├── config.py                # Settings と環境変数読み込み
 │   ├── routes.py                # ページと API のルーティング
+│   ├── cli.py                   # コマンドライン入口（inspect / serve）
+│   ├── __main__.py              # python -m inspect_web 入口
 │   ├── core/
 │   │   ├── errors.py            # カスタム例外
 │   │   ├── os_detect.py         # ディストリビューションファミリ判定
@@ -148,7 +184,8 @@ Linux主机巡检工具/
 │   └── static/css/ js/          # cobalt.css（テーマトークン）+ app.css + app.js
 └── tests/
     ├── test_core.py             # コアロジックテスト（83 件）
-    └── test_web.py              # Web API テスト（38 件）
+    ├── test_web.py              # Web API テスト（43 件）
+    └── test_cli.py              # コマンドラインテスト（9 件）
 ```
 
 ## テスト
@@ -156,10 +193,12 @@ Linux主机巡检工具/
 ```bash
 .venv/bin/python -W ignore tests/test_core.py
 .venv/bin/python -W ignore tests/test_web.py
+.venv/bin/python -W ignore tests/test_cli.py
 ```
 
 - `test_core.py`：入力検証、レポート命名、OS ファミリ判定、レポートモデル（16 章）、レンダリング、メモリ保存、レベル 3 判定としきい値、SSH 補助ロジック。
-- `test_web.py`：トップページ / ヘルスチェック、入力検証エラーコード、点検フロー全体（収集をスタブ化）、HTML/MD/JSON ダウンロードと印刷ボタン、PDF 404、期限切れ 404、セキュリティヘッダー、レート制限 / 413 / 401 / 429、プレフィックスサニタイズ。
+- `test_web.py`：トップページ / ヘルスチェック、入力検証エラーコード、点検フロー全体（収集をスタブ化）、HTML/MD/JSON ダウンロードと印刷ボタン、PDF 404、期限切れ 404、セキュリティヘッダー、レート制限 / 413 / 401 / 429、プレフィックスサニタイズ、`/api/reports/<rid>` と `/api/healthz`。
+- `test_cli.py`：`inspect` の 3 出力形式と `-o` ファイル書き出し、`--password-stdin` / 環境変数からのパスワード取得、失敗時終了コード 1、使い方誤り終了コード 2。
 
 Lint（任意）：
 
@@ -238,6 +277,7 @@ WantedBy=multi-user.target
 | [設計：レベル 3 チェック](docs/方案设计-等保三级2.0审核内容.md) | 40 チェック項目、根拠収集、判定基準 |
 | [設計：PDF 生成](docs/方案设计-PDF生成方案.md) | ブラウザ印刷方式の選定と比較 |
 | [実装ドキュメント](docs/功能实现文档-等保三级审核与浏览器打印.md) | モジュール構成、実装詳細、テスト、デプロイ |
+| [実装ドキュメント：CLI と API](docs/功能实现文档-CLI与API.md) | コマンドライン入口、REST API クエリエンドポイント、テスト、互換性 |
 | [検証レポート](docs/校验报告-等保审核与浏览器打印.md) | 自己レビュー、敵対的レビュー、定量評価 |
 | [敵対的レビュー](docs/审查报告-20261230.md) | コード・ドキュメントレビュー所見と修正記録 |
 
